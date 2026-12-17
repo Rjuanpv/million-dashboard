@@ -3,7 +3,7 @@ Versão web (Vercel) do painel do MilionCRM, protegida por senha.
 
 Variáveis de ambiente (Vercel → Settings → Environment Variables):
   CRM_API_TOKEN   token da API do MilionCRM (obrigatório)
-  PAINEL_SENHA    senha para abrir o painel (obrigatório)
+  PAINEL_SENHA    opcional: senha para abrir o painel. Sem ela o painel fica ABERTO a quem tiver o link.
   CRON_SECRET     opcional: permite a atualização automática diária (vercel.json → crons)
 Armazenamento: um Blob Store PRIVADO ligado ao projeto (Vercel → Storage → Blob).
 
@@ -75,7 +75,8 @@ FORM = """<p>Painel do MilionCRM</p>{erro}<form method="post" action="/">
 <button>Entrar</button></form>"""
 
 TOPO = (' · <a href="/?acao=atualizar" onclick="this.textContent=\'atualizando… (até 4 min)\'" '
-        'style="color:inherit">Atualizar agora</a> · <a href="/?acao=sair" style="color:inherit">Sair</a>{aviso}')
+        'style="color:inherit">Atualizar agora</a>{sair}{aviso}')
+SAIR = ' · <a href="/?acao=sair" style="color:inherit">Sair</a>'
 
 
 class handler(BaseHTTPRequestHandler):
@@ -98,6 +99,8 @@ class handler(BaseHTTPRequestHandler):
         self.responder(303, "", cabecalhos=[("Location", "/"), *cabecalhos])
 
     def logado(self):
+        if not SENHA:  # painel aberto
+            return True
         for parte in (self.headers.get("Cookie") or "").split(";"):
             k, _, v = parte.strip().partition("=")
             if k == COOKIE and hmac.compare_digest(v, ficha()):
@@ -106,7 +109,7 @@ class handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not SENHA:
-            return self.pagina('<p class="e">Defina PAINEL_SENHA nas variáveis de ambiente da Vercel.</p>', 500)
+            return self.ir_para_inicio()
         n = int(self.headers.get("Content-Length") or 0)
         senha = parse_qs(self.rfile.read(min(n, 4096)).decode("utf-8", "replace")).get("senha", [""])[0]
         if hmac.compare_digest(senha.encode(), SENHA.encode()):
@@ -124,8 +127,6 @@ class handler(BaseHTTPRequestHandler):
                         '<a class="b" href="/">Voltar</a>', 500)
 
     def rotear(self):
-        if not SENHA:
-            return self.pagina('<p class="e">Defina PAINEL_SENHA nas variáveis de ambiente da Vercel.</p>', 500)
         acao = parse_qs(urlparse(self.path).query).get("acao", [""])[0]
         cron = bool(CRON) and hmac.compare_digest(self.headers.get("Authorization") or "", f"Bearer {CRON}")
 
@@ -149,4 +150,4 @@ class handler(BaseHTTPRequestHandler):
                                'Buscar dados agora</a>')
         falta = dados.get("faltando") or 0
         aviso = (f' · <b>{falta} conversas ainda não lidas — clique em Atualizar de novo</b>' if falta else "")
-        self.responder(200, M.gerar_html(dados, TOPO.format(aviso=aviso)))
+        self.responder(200, M.gerar_html(dados, TOPO.format(aviso=aviso, sair=SAIR if SENHA else "")))
