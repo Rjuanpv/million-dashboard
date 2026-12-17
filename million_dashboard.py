@@ -113,6 +113,11 @@ def coletar(cache=None, prazo=None):
         r = v2(f"/reports?metric={m}&type=account&since={ts(inicio)}&until={ts(agora)}&group_by=day&timezone_offset={OFFSET}")
         serie[m] = {datetime.fromtimestamp(x["timestamp"], TZ).date().isoformat(): x["value"] for x in r}
     d["serie"] = serie
+    horas = {}
+    for m in ["incoming_messages_count", "outgoing_messages_count"]:
+        r = v2(f"/reports?metric={m}&type=account&since={ts(ontem0)}&until={ts(agora)}&group_by=hour&timezone_offset={OFFSET}")
+        horas[m] = {datetime.fromtimestamp(x["timestamp"], TZ).strftime("%Y-%m-%d %H"): x["value"] for x in r}
+    d["horas"] = horas
     d["agentes_hoje"] = v2(f"/summary_reports/agent?since={ts(hoje0)}&until={ts(agora)}")
     d["agentes_7d"] = v2(f"/summary_reports/agent?since={ts(hoje0 - timedelta(days=6))}&until={ts(agora)}")
     d["agentes_30d"] = v2(f"/summary_reports/agent?since={ts(hoje0 - timedelta(days=29))}&until={ts(agora)}")
@@ -253,6 +258,12 @@ def montar(d):
                      "msg_out": d["serie"]["outgoing_messages_count"].get(x, 0) or 0,
                      "frt": d["serie"]["avg_first_response_time"].get(x) or 0})
 
+    def por_hora(dia0):
+        h = d.get("horas") or {}
+        return [{"h": k, "msg_in": (h.get("incoming_messages_count") or {}).get((dia0 + timedelta(hours=k)).strftime("%Y-%m-%d %H"), 0) or 0,
+                 "msg_out": (h.get("outgoing_messages_count") or {}).get((dia0 + timedelta(hours=k)).strftime("%Y-%m-%d %H"), 0) or 0}
+                for k in range(24)]
+
     def agentes(lst):
         out = [{"nome": d["agentes"].get(r["id"], f"#{r['id']}"), "conversas": r["conversations_count"],
                 "resolvidas": r["resolved_conversations_count"], "primeira": r.get("avg_first_response_time"),
@@ -263,8 +274,9 @@ def montar(d):
     agendados = sorted(iso_para_dt(i["stage_entered_at"]).date().isoformat()
                        for i in d["kanban"] if i["funnel_stage"] == "agendado" and i.get("stage_entered_at"))
     return {
-        "gerado_em": agora.strftime("%d/%m/%Y, %H:%M"), "hoje": hoje0.date().isoformat(), "hora": agora.strftime("%Hh%M"),
+        "gerado_em": agora.strftime("%d/%m/%Y, %H:%M"), "hoje": hoje0.date().isoformat(), "hora": agora.strftime("%Hh%M"), "gerado_ts": ts(agora),
         "conversa_url": f"{BASE}/app/accounts/{ACC}/conversations/", "dias_ind": DIAS_IND,
+        "utc_offset": OFFSET, "hora_n": agora.hour, "horas": {"hoje": por_hora(hoje0), "ontem": por_hora(ontem0)},
         "dias": dias, "leads": leads, "agendados": agendados,
         "funil": [{"nome": v["name"], "n": por_etapa.get(k, 0), "hoje": entrou_hoje.get(k, 0)} for k, v in etapas],
         "situacao": d["situacao"],

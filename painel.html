@@ -189,7 +189,7 @@ table.leg .p{text-align:right;color:var(--muted-foreground);width:52px}
         <h1 id="titulo">Visão geral</h1>
         <div class="filtros">
           <div class="filtro"><label>Período</label>
-            <div class="seg" id="f-periodo"><button data-v="7">7 dias</button><button data-v="30">30 dias</button><button data-v="90">90 dias</button></div>
+            <div class="seg" id="f-periodo"><button data-v="1">Hoje</button><button data-v="7">7 dias</button><button data-v="30">30 dias</button><button data-v="90">90 dias</button></div>
             <span class="periodo-txt" id="periodo-txt"></span></div>
           <div class="filtro" id="filtro-agrupar"><label>Agrupar gráficos por</label>
             <div class="seg" id="f-agrupar"><button data-v="dia">Dia</button><button data-v="semana">Semana</button></div></div>
@@ -235,9 +235,19 @@ function janela() {
   const fim = D.hoje, ini = addDias(fim, -(estado.periodo - 1));
   const iniAnt = addDias(ini, -estado.periodo), fimAnt = addDias(ini, -1);
   const temAnt = iniAnt >= D.dias[0].d;
-  return {ini, fim, iniAnt, fimAnt, temAnt};
+  return {ini, fim, iniAnt, fimAnt, temAnt, hoje: estado.periodo === 1};
 }
 const leadsEntre = (a, b) => D.leads.filter(l => l.d >= a && l.d <= b);
+/* Período anterior: em "Hoje", ontem só até esta mesma hora (comparação justa com um dia ainda em andamento). */
+const leadsAnt = j => !j.temAnt ? null : j.hoje ? leadsEntre(j.iniAnt, j.fimAnt).filter(l => l.ts <= D.gerado_ts - 86400) : leadsEntre(j.iniAnt, j.fimAnt);
+const rotAnt = () => estado.periodo === 1 ? `vs ontem até ${D.hora}` : "vs período anterior";
+const horaDe = l => new Date((l.ts + (D.utc_offset ?? -3) * 3600) * 1000).getUTCHours();
+const hh = h => String(h).padStart(2, "0") + "h";
+/* Linhas por hora de hoje (00h até a hora atual). */
+function porHora(base) {
+  return base.slice(0, D.hora_n + 1).map((r, h) => ({...r, rot: hh(h), titulo: `Hoje, ${hh(h)}–${hh(h + 1)}${h === D.hora_n ? " (até " + D.hora + ")" : ""}`, parcial: h === D.hora_n}));
+}
+const unidadeGraf = () => estado.periodo === 1 ? "hora" : estado.agrupar;
 
 /* ---------------- tooltip ---------------- */
 const tip = $("#tip");
@@ -428,6 +438,11 @@ function quemMaisIndica(leads) {
 function contar(leads, f) { const c = {}; leads.forEach(l => { const k = f(l); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([rot, v]) => ({rot, v})); }
 
 function serieLeads(ini, fim) {
+  if (estado.periodo === 1) {
+    const b = Array.from({length: 24}, () => ({ind: 0, out: 0}));
+    leadsEntre(D.hoje, D.hoje).forEach(l => { const p = b[horaDe(l)]; if (l.st === "Sim") p.ind++; else p.out++; });
+    return porHora(b);
+  }
   const porDia = {};
   D.leads.forEach(l => { if (l.d >= ini && l.d <= fim) { const p = porDia[l.d] ||= {t: 0, i: 0}; p.t++; if (l.st === "Sim") p.i++; } });
   const linhas = [];
@@ -450,11 +465,11 @@ function agrupar(linhas, chaves, ini, fim) {
 
 /* ---------------- páginas ---------------- */
 function paginaVisao() {
-  const j = janela(), L = leadsEntre(j.ini, j.fim), LA = j.temAnt ? leadsEntre(j.iniAnt, j.fimAnt) : null;
+  const j = janela(), L = leadsEntre(j.ini, j.fim), LA = leadsAnt(j);
   const ind = L.filter(l => l.st === "Sim").length, indA = LA ? LA.filter(l => l.st === "Sim").length : null;
-  const ag = D.agendados.filter(d => d >= j.ini && d <= j.fim).length, agA = j.temAnt ? D.agendados.filter(d => d >= j.iniAnt && d <= j.fimAnt).length : null;
+  const ag = D.agendados.filter(d => d >= j.ini && d <= j.fim).length, agA = j.temAnt && !j.hoje ? D.agendados.filter(d => d >= j.iniAnt && d <= j.fimAnt).length : null;
   const semResp = L.filter(l => l.espera).length;
-  const dlt = ant => ({ant, rot: "vs período anterior"});
+  const dlt = ant => ({ant, rot: rotAnt()});
   const hj = leadsEntre(D.hoje, D.hoje), on = leadsEntre(addDias(D.hoje, -1), addDias(D.hoje, -1));
   const onMh = on.filter(l => l.ts <= Date.now() / 1000 - 86400);
   const ii = a => a.filter(l => l.st === "Sim").length;
@@ -470,7 +485,7 @@ function paginaVisao() {
     ${kpi({rot: "Leads criados", valor: L.length, delta: LA && dlt(LA.length), info: "Conversas novas que chegaram no período (cada conversa nova = um lead)."})}
     ${kpi({rot: "Leads por indicação", valor: ind, delta: LA && dlt(indA), info: "Prioridade para os campos do MilionCRM (Origem do Cliente = Indicação, Quem indicou, Fonte). Sem campo preenchido, o painel lê a conversa: formulário de cadastro, mensagens da paciente e registros da equipe."})}
     ${kpi({rot: "Taxa de indicação", valor: L.length ? ind / L.length * 100 : 0, fmtV: v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%", pp: true, delta: LA && dlt(LA.length ? indA / LA.length * 100 : null), info: "Leads por indicação ÷ leads criados no período."})}
-    ${kpi({rot: "Consultas agendadas", valor: ag, delta: j.temAnt && dlt(agA), info: "Cards que entraram na etapa “1ª Consulta Agendada” no período e ainda estão nela."})}
+    ${kpi({rot: "Consultas agendadas", valor: ag, delta: agA !== null && dlt(agA), info: "Cards que entraram na etapa “1ª Consulta Agendada” no período e ainda estão nela."})}
     ${kpi({rot: "Aguardando resposta", valor: semResp, bomPara: "baixo", info: "Leads do período em que a última mensagem é da paciente e ninguém (equipe ou I.A.) respondeu depois.", nota: `${pct(semResp, L.length)} dos leads · ${fmt(L.filter(l => l.espera && Date.now() / 1000 - l.espera < 86400).length)} há menos de 24h`})}
     ${kpi({rot: "Conversas sem atendimento", valor: D.situacao.unattended || 0, bomPara: "baixo", info: "Situação de agora no CRM, não segue o período.", nota: `${fmt(D.situacao.open)} abertas`})}
   </div>`;
@@ -478,9 +493,9 @@ function paginaVisao() {
   const linhas = serieLeads(j.ini, j.fim);
   linhas.forEach(r => r.nota = (r.ind + r.out) ? `${pct(r.ind, r.ind + r.out)} por indicação` : "");
   const legenda = `<div class="legenda"><span><i class="sw" style="background:${COR.azul}"></i>Demais leads</span><span><i class="sw" style="background:${COR.laranja}"></i>Por indicação (número no topo da barra)</span>${linhas.some(r => r.parcial) ? `<span><i class="sw" style="background:${COR.azul};opacity:.42"></i>Período incompleto</span>` : ""}</div>`;
-  const gEntrada = cardGrafico(`Entrada de leads por ${estado.agrupar}`, `${ddmm(j.ini)} a ${ddmm(j.fim)} · ${fmt(L.length)} leads, ${fmt(ind)} por indicação`,
+  const gEntrada = cardGrafico(`Entrada de leads por ${unidadeGraf()}`, `${j.hoje ? "Hoje, " + ddmm(j.ini) + ", até " + D.hora : ddmm(j.ini) + " a " + ddmm(j.fim)} · ${fmt(L.length)} leads, ${fmt(ind)} por indicação`,
     legenda + barras("b-entrada", linhas, [{k: "ind", rot: "Por indicação", cor: COR.laranja}, {k: "out", rot: "Demais leads", cor: COR.azul}], {rotuloTopo: "ind", altura: 300}),
-    `<details><summary style="cursor:pointer">Tabela ${estado.agrupar === "dia" ? "dia a dia" : "por semana"}</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table class="tabela"><thead><tr><th>${estado.agrupar === "dia" ? "Dia" : "Semana"}</th><th class="n">Leads</th><th class="n">Por indicação</th><th class="n">% indicação</th></tr></thead><tbody>${[...linhas].reverse().map(r => `<tr><td>${esc(r.titulo)}</td><td class="n tabular">${fmt(r.ind + r.out)}</td><td class="n tabular"><b>${fmt(r.ind)}</b></td><td class="n tabular">${pct(r.ind, r.ind + r.out)}</td></tr>`).join("")}</tbody></table></div></details>`);
+    `<details><summary style="cursor:pointer">Tabela ${j.hoje ? "hora a hora" : estado.agrupar === "dia" ? "dia a dia" : "por semana"}</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table class="tabela"><thead><tr><th>${j.hoje ? "Hora" : estado.agrupar === "dia" ? "Dia" : "Semana"}</th><th class="n">Leads</th><th class="n">Por indicação</th><th class="n">% indicação</th></tr></thead><tbody>${[...linhas].reverse().map(r => `<tr><td>${esc(r.titulo)}</td><td class="n tabular">${fmt(r.ind + r.out)}</td><td class="n tabular"><b>${fmt(r.ind)}</b></td><td class="n tabular">${pct(r.ind, r.ind + r.out)}</td></tr>`).join("")}</tbody></table></div></details>`);
   const gCanal = cardGrafico("Como os leads chegaram", "Indicação primeiro; depois o campo fonte do CRM ou a 1ª mensagem", donut("d-canal", fatiasCanal(L), "leads"));
 
   const gQuem = cardGrafico("Quem mais indica", "Nome informado pela paciente", ranking(quemMaisIndica(L), COR.laranja, "Nenhuma indicação com nome no período."));
@@ -504,10 +519,10 @@ const quando = l => { const d = new Date(l.ts * 1000); return `${ddmm(l.d)} <spa
 
 function paginaIndicacoes() {
   const j = janela(), L = leadsEntre(j.ini, j.fim), I = L.filter(l => l.st === "Sim");
-  const LA = j.temAnt ? leadsEntre(j.iniAnt, j.fimAnt) : null;
+  const LA = leadsAnt(j);
   const comNome = I.filter(l => l.quem && !l.quem.startsWith("(")).length;
   const kpis = `<div class="kpis">
-    ${kpi({rot: "Leads por indicação", valor: I.length, delta: LA && {ant: LA.filter(l => l.st === "Sim").length}})}
+    ${kpi({rot: "Leads por indicação", valor: I.length, delta: LA && {ant: LA.filter(l => l.st === "Sim").length, rot: rotAnt()}})}
     ${kpi({rot: "Taxa de indicação", valor: L.length ? I.length / L.length * 100 : 0, fmtV: v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%", nota: `de ${fmt(L.length)} leads`})}
     ${kpi({rot: "Com nome de quem indicou", valor: comNome, nota: `${pct(comNome, I.length)} das indicações · ${fmt(I.filter(l => l.crm).length)} marcadas no CRM`,
       info: "Marcadas no CRM = a equipe preencheu “Origem do Cliente = Indicação” ou “Quem indicou” na conversa. As demais foram identificadas lendo a conversa."})}
@@ -518,7 +533,7 @@ function paginaIndicacoes() {
     ${kpi({rot: "Indicações que agendaram", valor: I.filter(l => /agendad|realizada|confirma|retorno/i.test(l.etapa)).length, info: "Indicações do período que estão em etapas de consulta agendada, confirmada, realizada ou retorno."})}
   </div>`;
   const linhas = serieLeads(j.ini, j.fim).map(r => ({...r, out: 0}));
-  const gDia = cardGrafico(`Indicações por ${estado.agrupar}`, `${ddmm(j.ini)} a ${ddmm(j.fim)}`,
+  const gDia = cardGrafico(`Indicações por ${unidadeGraf()}`, j.hoje ? `Hoje, ${ddmm(j.ini)}, até ${D.hora}` : `${ddmm(j.ini)} a ${ddmm(j.fim)}`,
     barras("b-ind", linhas, [{k: "ind", rot: "Por indicação", cor: COR.laranja}], {altura: 220, unidade: "indicações"}));
   const gQuem = cardGrafico("Quem mais indica", "No período", ranking(quemMaisIndica(L), COR.laranja, "Nenhuma indicação com nome no período."));
   const tabela = I.length ? `<div class="scroll"><table class="tabela"><thead><tr><th>Chegou em</th><th>Paciente</th><th>Quem indicou</th><th>Onde foi dito</th><th>Etapa do funil</th><th>Responsável</th></tr></thead><tbody>
@@ -553,8 +568,9 @@ function paginaAtendimento() {
     ${kpi({rot: "Conversas sem responsável", valor: D.situacao.unassigned || 0, bomPara: "baixo", nota: `${fmt(D.situacao.open)} abertas`})}
   </div>`;
   const base = D.dias.filter(x => x.d >= j.ini && x.d <= j.fim).map(x => ({d: x.d, rec: x.msg_in, env: x.msg_out, parcial: x.d === D.hoje}));
-  const linhas = agrupar(base, ["rec", "env"], j.ini, j.fim);
-  const gMsg = cardGrafico(`Mensagens por ${estado.agrupar}`, "Recebidas dos pacientes × enviadas pela equipe",
+  const linhas = j.hoje ? porHora((D.horas?.hoje || []).map(x => ({rec: x.msg_in, env: x.msg_out}))) : agrupar(base, ["rec", "env"], j.ini, j.fim);
+  if (j.hoje) { const on = D.horas?.ontem || []; linhas.forEach((r, h) => { const o = on[h]; if (o) r.nota = `Ontem nesta hora: ${fmt(o.msg_in)} recebidas, ${fmt(o.msg_out)} enviadas`; }); }
+  const gMsg = cardGrafico(`Mensagens por ${unidadeGraf()}`, `Recebidas dos pacientes × enviadas pela equipe${j.hoje ? " · hoje, até " + D.hora : ""}`,
     `<div class="legenda"><span><i class="sw" style="background:${COR.azul}"></i>Recebidas</span><span><i class="sw" style="background:${COR.laranja}"></i>Enviadas</span></div>` +
     barras("b-msg", linhas, [{k: "rec", rot: "Recebidas", cor: COR.azul}, {k: "env", rot: "Enviadas", cor: COR.laranja}], {agrupado: true, unidade: "mensagens", altura: 280}));
   const A = D.agentes[estado.agentes] || [];
@@ -585,10 +601,10 @@ function render(animar = true) {
   document.querySelectorAll("nav a").forEach(a => a.setAttribute("aria-current", a.dataset.pg === estado.pg ? "page" : "false"));
   $("#nav-mobile").value = estado.pg;
   const j = janela();
-  $("#periodo-txt").textContent = `${ddmm(j.ini)}/${j.ini.slice(0, 4)} – ${ddmm(j.fim)}/${j.fim.slice(0, 4)}`;
+  $("#periodo-txt").textContent = j.hoje ? `${ddmm(j.fim)}/${j.fim.slice(0, 4)}, até ${D.hora}` : `${ddmm(j.ini)}/${j.ini.slice(0, 4)} – ${ddmm(j.fim)}/${j.fim.slice(0, 4)}`;
   document.querySelectorAll("#f-periodo button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === estado.periodo));
   document.querySelectorAll("#f-agrupar button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === estado.agrupar));
-  $("#filtro-agrupar").style.visibility = estado.pg === "leads" ? "hidden" : "visible";
+  $("#filtro-agrupar").style.visibility = estado.pg === "leads" || j.hoje ? "hidden" : "visible";
   c.querySelectorAll(".barras").forEach(desenharBarras);
   c.querySelectorAll(".donut-wrap").forEach(desenharDonut);
   if (animar) c.querySelectorAll("[data-conta]").forEach(contarAte);
@@ -610,7 +626,7 @@ function ligarPagina() {
 }
 function irPara(pg) { estado.pg = PAGINAS[pg] ? pg : "visao"; render(); window.scrollTo({top: 0}); }
 
-document.querySelectorAll("#f-periodo button").forEach(b => b.onclick = () => { estado.periodo = +b.dataset.v; salvar(); render(); });
+document.querySelectorAll("#f-periodo button").forEach(b => b.onclick = () => { estado.periodo = +b.dataset.v; estado.agentes = {1: "hoje", 7: "7d"}[estado.periodo] || "30d"; salvar(); render(); });
 document.querySelectorAll("#f-agrupar button").forEach(b => b.onclick = () => { estado.agrupar = b.dataset.v; salvar(); render(); });
 addEventListener("hashchange", () => irPara(location.hash.slice(1)));
 $("#nav-mobile").onchange = e => { location.hash = e.target.value; };
@@ -618,7 +634,8 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
 
 $("#atual").textContent = D.gerado_em; $("#atual-menu").textContent = D.gerado_em;
 estado.pg = PAGINAS[location.hash.slice(1)] ? location.hash.slice(1) : "visao";
-if (![7, 30, 90].includes(estado.periodo)) estado.periodo = 30;
+if (![1, 7, 30, 90].includes(estado.periodo)) estado.periodo = 30;
+estado.agentes = {1: "hoje", 7: "7d"}[estado.periodo] || "30d";
 render();
 </script>
 </body>
