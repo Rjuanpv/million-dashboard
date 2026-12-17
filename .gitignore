@@ -1,0 +1,6 @@
+﻿# Segredos e dados de clientes
+config.json
+historico/
+dashboard.html
+__pycache__/
+*.pyc

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dr Luciano Grisotto · Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Identidade MSArplo – mesma base do painel Ana Chociai Intelligence */
+:root{
+  --brand-navy:#06102b; --brand-cream:#e6dfd5;
+  --background:#f6f4f0; --foreground:#0e1730; --card:#fff; --muted:#eeeae3; --muted-foreground:#5b6275;
+  --border:#e6e1d8; --input:#d6d0c5; --secondary:#eeeae3; --radius:12px;
+  --sidebar:var(--brand-navy); --sidebar-foreground:var(--brand-cream); --sidebar-muted:#9aa1b3;
+  --sidebar-accent:#1a2546; --sidebar-accent-foreground:#f6f1e9; --sidebar-border:#18223f;
+  --positive:#16845b; --warning:#c58a25; --negative:#c65353;
+  /* séries categóricas validadas (ordem fixa, a cor segue a categoria) */
+  --series-1:#257de0; --series-2:#f47230; --series-3:#00b894; --series-4:#f2a600;
+  --series-5:#ee7fac; --series-6:#008a17; --series-7:#6a4ce2; --series-8:#ec4647; --series-neutral:#a3acb9;
+  --chart-grid:#edf0f4; --chart-axis:#c9d1db;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--background);color:var(--foreground);font:14px/1.45 Inter,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.tabular{font-variant-numeric:tabular-nums}
+a{color:inherit}
+button{font:inherit;color:inherit}
+
+/* ---------- layout ---------- */
+.app{display:flex;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;width:240px;flex-shrink:0;background:var(--sidebar);color:var(--sidebar-foreground);border-right:1px solid var(--sidebar-border);display:flex;flex-direction:column}
+.marca{height:64px;display:flex;align-items:center;gap:12px;padding:0 20px;border-bottom:1px solid var(--sidebar-border)}
+.marca img{width:34px;height:33px}
+.marca b{display:block;font-size:14px;font-weight:600;letter-spacing:.02em;color:var(--sidebar-accent-foreground)}
+.marca small{font-size:12px;color:var(--sidebar-muted)}
+nav{padding:20px 12px}
+nav a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;font-size:14px;text-decoration:none;color:color-mix(in srgb,var(--sidebar-foreground) 75%,transparent);transition:background .2s,color .2s;margin-bottom:2px}
+nav a:hover{background:color-mix(in srgb,var(--sidebar-accent) 60%,transparent);color:var(--sidebar-accent-foreground)}
+nav a[aria-current=page]{background:var(--sidebar-accent);color:var(--sidebar-accent-foreground);font-weight:500;box-shadow:inset 2px 0 0 var(--brand-cream)}
+nav svg{width:16px;height:16px;flex-shrink:0}
+.rodape-menu{margin-top:auto;padding:16px 20px;font-size:11px;color:var(--sidebar-muted);border-top:1px solid var(--sidebar-border)}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topo{padding:18px 32px 16px;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;background:var(--background)}
+.topo h1{font-size:20px;font-weight:600;margin:0 0 14px}
+.filtros{display:flex;flex-wrap:wrap;gap:14px 24px}
+.filtro label{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground);margin-bottom:6px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;background:var(--card);overflow:hidden}
+.seg button{border:0;background:none;padding:7px 11px;font-size:14px;cursor:pointer;border-right:1px solid var(--border);transition:background .15s}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--secondary)}
+.seg button[aria-pressed=true]{background:var(--muted);font-weight:500}
+.periodo-txt{font-size:13px;color:var(--muted-foreground);margin-left:10px}
+.atualizado{font-size:12px;color:var(--muted-foreground);align-self:flex-start}
+.conteudo{padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px}
+.grid{display:grid;gap:20px}
+.kpis{display:grid;gap:20px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-2-1{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:1180px){.g-2-1,.g-3{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1023px){aside{display:none}.topo,.conteudo{padding-left:16px;padding-right:16px}.mobile-bar{display:flex!important}}
+@media (max-width:640px){.kpis{grid-template-columns:minmax(0,1fr)}.g-2{grid-template-columns:minmax(0,1fr)}}
+.mobile-bar{display:none;height:48px;align-items:center;gap:10px;padding:0 16px;background:var(--sidebar);color:var(--sidebar-accent-foreground);font-size:14px;font-weight:600}
+.mobile-bar img{width:26px}
+.mobile-bar select{margin-left:auto;background:var(--sidebar-accent);color:var(--sidebar-accent-foreground);border:0;border-radius:6px;padding:4px 8px}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);min-width:0}
+.kpi{padding:16px;display:flex;flex-direction:column;gap:8px;transition:box-shadow .2s}
+.kpi:hover{box-shadow:0 1px 3px rgba(14,23,48,.08)}
+.kpi .rot{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--muted-foreground)}
+.kpi .val{font-size:24px;font-weight:600;letter-spacing:-.01em}
+.kpi .val small{font-size:14px;font-weight:500;color:var(--muted-foreground);margin-left:4px}
+.kpi .sub{display:flex;flex-wrap:wrap;gap:4px 6px;font-size:12px;color:var(--muted-foreground);align-items:center}
+.delta{display:inline-flex;align-items:center;gap:2px;font-weight:500}
+.delta.bom{color:var(--positive)} .delta.ruim{color:var(--negative)} .delta.neutro{color:var(--muted-foreground)}
+.info{display:inline-grid;place-items:center;width:14px;height:14px;border:1.3px solid currentColor;border-radius:50%;font-size:9px;font-weight:700;cursor:help;opacity:.8}
+.chart{display:flex;flex-direction:column}
+.chart-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 20px 0}
+.chart-h h2{font-size:14px;font-weight:600;margin:0}
+.chart-h p{margin:2px 0 0;font-size:12px;color:var(--muted-foreground)}
+.chart-b{flex:1;padding:12px 12px 10px}
+.chart-f{border-top:1px solid var(--border);padding:10px 20px;font-size:11px;color:var(--muted-foreground)}
+.legenda{display:flex;flex-wrap:wrap;gap:4px 16px;padding:0 8px 8px;font-size:12px;color:var(--muted-foreground)}
+.legenda span{display:flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block;flex-shrink:0}
+.hoje-faixa{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding:14px 20px;font-size:14px}
+.hoje-faixa b{font-size:18px;font-weight:600}
+.hoje-faixa .sep{width:1px;height:28px;background:var(--border)}
+.pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--series-2) 15%,transparent);color:#8a3a10}
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;cursor:help;white-space:nowrap}
+.badge.sim{background:color-mix(in srgb,var(--series-2) 15%,transparent);color:#8a3a10}
+.badge.nao{background:var(--muted);color:var(--muted-foreground)}
+.muted{color:var(--muted-foreground)}
+.vazio{display:grid;place-items:center;text-align:center;padding:40px 16px;color:var(--muted-foreground);font-size:13px}
+
+/* ---------- gráficos ---------- */
+svg text{font-family:inherit}
+.eixo{fill:var(--muted-foreground);font-size:11px}
+.grade{stroke:var(--chart-grid)}
+.eixo-x{stroke:var(--chart-axis)}
+.hit{fill:transparent;cursor:default}
+.hit:hover{fill:var(--secondary);fill-opacity:.6}
+.rot-barra{fill:var(--foreground);font-size:11px;font-weight:600}
+
+/* donut */
+.donut-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding:4px 8px 8px}
+.donut{position:relative;width:168px;height:168px}
+.donut svg{width:100%;height:100%;transform:rotate(-90deg)}
+.donut circle{fill:none;transition:stroke-opacity .2s}
+.donut .centro{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none}
+.donut .centro b{display:block;font-size:18px;font-weight:600}
+.donut .centro small{display:block;font-size:11px;color:var(--muted-foreground);max-width:96px;line-height:1.2}
+table.leg{width:100%;border-collapse:collapse;font-size:12px}
+table.leg td{padding:5px 2px;border-top:1px solid var(--border)}
+table.leg tr:first-child td{border-top:0}
+table.leg tr{transition:opacity .2s;cursor:default}
+table.leg .n{text-align:right;font-weight:500}
+table.leg .p{text-align:right;color:var(--muted-foreground);width:52px}
+
+/* ranking */
+.rank{display:flex;flex-direction:column;gap:2px;padding:0 8px 6px}
+.rank-l{display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,130px) 40px;gap:10px;align-items:center;font-size:12.5px;padding:4px 0;border-radius:6px}
+.rank-l:hover{background:color-mix(in srgb,var(--secondary) 60%,transparent)}
+.rank-l .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank-l .tr{height:8px;border-radius:999px;background:var(--muted);overflow:hidden}
+.rank-l .br{height:100%;border-radius:999px;background:var(--c,var(--series-1))}
+.rank-l .v{text-align:right;font-weight:500}
+
+/* tabelas */
+.tabela{width:100%;border-collapse:collapse;font-size:13px}
+.tabela th{text-align:left;font-weight:500;color:var(--muted-foreground);font-size:12px;padding:8px 12px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;background:var(--card)}
+.tabela td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+.tabela tr:last-child td{border-bottom:0}
+.tabela tbody tr{transition:background .15s}
+.tabela tbody tr:hover{background:color-mix(in srgb,var(--secondary) 55%,transparent)}
+.tabela .n{text-align:right}
+.tabela a{text-decoration:none;font-weight:500}
+.tabela a:hover{text-decoration:underline}
+.scroll{overflow:auto;max-height:640px}
+.barra-ferr{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;padding:14px 20px 4px}
+.busca{border:1px solid var(--border);border-radius:8px;padding:7px 11px;min-width:280px;background:var(--card);font:inherit;font-size:13px}
+.evid{max-width:420px;font-size:12px;color:var(--muted-foreground)}
+
+/* tooltip */
+#tip{position:fixed;z-index:50;pointer-events:none;min-width:160px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;box-shadow:0 4px 14px rgba(14,23,48,.12);opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s}
+#tip.on{opacity:1;transform:none}
+#tip .t{font-weight:500;margin-bottom:4px}
+#tip .r{display:flex;justify-content:space-between;gap:16px}
+#tip .r span:first-child{display:flex;align-items:center;gap:6px;color:var(--muted-foreground)}
+#tip .r span:last-child{font-weight:500}
+#tip .nota{margin-top:4px;font-size:11px;color:var(--muted-foreground)}
+
+/* ---------- animações de entrada ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes growY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes growX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.anim .rise{animation:rise 460ms var(--ease) both}
+.anim .bar-g{transform-box:fill-box;transform-origin:50% 100%;animation:growY 620ms var(--ease) both}
+.anim .rot-barra{animation:fade 300ms ease-out both}
+.anim .rank-l .br{transform-origin:left;animation:growX 700ms var(--ease) both}
+.anim .tabela tbody tr{animation:fade 260ms ease-out both}
+.anim .grade,.anim .eixo{animation:fade 400ms ease-out both}
+@media (prefers-reduced-motion:reduce){
+  .anim .rise,.anim .bar-g,.anim .rot-barra,.anim .rank-l .br,.anim .tabela tbody tr,.anim .grade,.anim .eixo{animation:none!important}
+  .donut circle{transition:none!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="marca"><img src="__LOGO__" alt="MSArplo"><div><b>Dr Luciano Grisotto</b><small>Intelligence · MSArplo</small></div></div>
+    <nav aria-label="Navegação principal">
+      <a href="#visao" data-pg="visao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Visão geral</a>
+      <a href="#indicacoes" data-pg="indicacoes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Indicações</a>
+      <a href="#leads" data-pg="leads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Leads</a>
+      <a href="#atendimento" data-pg="atendimento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Atendimento</a>
+    </nav>
+    <div class="rodape-menu">Fonte: MilionCRM (Chatwoot)<br>Atualizado em <span id="atual-menu"></span></div>
+  </aside>
+  <main>
+    <div class="mobile-bar"><img src="__LOGO__" alt=""><span>Dr Luciano Grisotto</span>
+      <select id="nav-mobile" aria-label="Página"><option value="visao">Visão geral</option><option value="indicacoes">Indicações</option><option value="leads">Leads</option><option value="atendimento">Atendimento</option></select></div>
+    <div class="topo">
+      <div>
+        <h1 id="titulo">Visão geral</h1>
+        <div class="filtros">
+          <div class="filtro"><label>Período</label>
+            <div class="seg" id="f-periodo"><button data-v="7">7 dias</button><button data-v="30">30 dias</button><button data-v="90">90 dias</button></div>
+            <span class="periodo-txt" id="periodo-txt"></span></div>
+          <div class="filtro" id="filtro-agrupar"><label>Agrupar gráficos por</label>
+            <div class="seg" id="f-agrupar"><button data-v="dia">Dia</button><button data-v="semana">Semana</button></div></div>
+        </div>
+      </div>
+      <div class="atualizado">Atualizado em <span id="atual"></span></div>
+    </div>
+    <div class="conteudo" id="conteudo"></div>
+  </main>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const D = /*__DADOS__*/null;
+
+/* ---------------- utilidades ---------------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Number(n || 0).toLocaleString("pt-BR");
+const pct = (a, b) => b ? (a / b * 100).toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%" : "—";
+const DS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const dt = s => new Date(s + "T12:00:00");
+const ddmm = s => s.slice(8, 10) + "/" + s.slice(5, 7);
+const addDias = (s, n) => { const d = dt(s); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const segunda = s => { const d = dt(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+const reduzMov = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function duracao(seg) {
+  if (!seg) return "—"; seg = +seg;
+  if (seg < 60) return Math.round(seg) + "s";
+  if (seg < 3600) return Math.round(seg / 60) + " min";
+  if (seg < 86400) return Math.floor(seg / 3600) + "h " + String(Math.floor(seg % 3600 / 60)).padStart(2, "0") + "min";
+  return (seg / 86400).toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " dias";
+}
+const COR = {azul: "var(--series-1)", laranja: "var(--series-2)", aqua: "var(--series-3)", amarelo: "var(--series-4)",
+  rosa: "var(--series-5)", verde: "var(--series-6)", violeta: "var(--series-7)", vermelho: "var(--series-8)", neutro: "var(--series-neutral)"};
+
+/* ---------------- estado ---------------- */
+const estado = {pg: "visao", periodo: 30, agrupar: "dia", filtroLeads: "", busca: "", agentes: "7d"};
+try { Object.assign(estado, JSON.parse(localStorage.getItem("painel-luciano") || "{}")); } catch (e) {}
+const salvar = () => localStorage.setItem("painel-luciano", JSON.stringify({periodo: estado.periodo, agrupar: estado.agrupar}));
+
+function janela() {
+  const fim = D.hoje, ini = addDias(fim, -(estado.periodo - 1));
+  const iniAnt = addDias(ini, -estado.periodo), fimAnt = addDias(ini, -1);
+  const temAnt = iniAnt >= D.dias[0].d;
+  return {ini, fim, iniAnt, fimAnt, temAnt};
+}
+const leadsEntre = (a, b) => D.leads.filter(l => l.d >= a && l.d <= b);
+
+/* ---------------- tooltip ---------------- */
+const tip = $("#tip");
+function mostrarTip(ev, html) { tip.innerHTML = html; tip.classList.add("on"); moverTip(ev); }
+function moverTip(ev) {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const esconderTip = () => tip.classList.remove("on");
+const tipBox = (titulo, linhas, nota) => `<div class="t">${esc(titulo)}</div>` +
+  linhas.map(r => `<div class="r"><span><i class="sw" style="background:${r.cor}"></i>${esc(r.rot)}</span><span class="tabular">${esc(r.val)}</span></div>`).join("") +
+  (nota ? `<div class="nota">${esc(nota)}</div>` : "");
+document.addEventListener("mouseover", ev => {
+  const t = ev.target.closest("[data-tip]");
+  if (t) mostrarTip(ev, t.dataset.tipHtml ? t.dataset.tip : `<div>${esc(t.dataset.tip)}</div>`);
+});
+document.addEventListener("mousemove", ev => { if (tip.classList.contains("on")) moverTip(ev); });
+document.addEventListener("mouseout", ev => { if (ev.target.closest("[data-tip]") && !ev.relatedTarget?.closest?.("[data-tip]")) esconderTip(); });
+
+/* ---------------- componentes ---------------- */
+let atraso = 0;  // escalonamento das entradas por página
+const rise = () => `class="card rise" style="animation-delay:${(atraso++) * 45}ms"`;
+
+function kpi({rot, valor, sufixo = "", info, delta, bomPara = "cima", nota, fmtV = fmt, pp = false}) {
+  let d = "";
+  if (delta && delta.ant !== null && delta.ant !== undefined) {
+    const dif = valor - delta.ant, dir = Math.sign(Math.round(dif * 10));
+    const bom = dir === 0 ? null : (dir > 0) === (bomPara === "cima");
+    const p = pp ? Math.abs(dif).toLocaleString("pt-BR", {maximumFractionDigits: 1}) + " p.p."
+            : delta.ant ? Math.abs(dif / delta.ant * 100).toLocaleString("pt-BR", {maximumFractionDigits: 0}) + "%" : "";
+    const seta = dir > 0 ? "↗" : dir < 0 ? "↘" : "–";
+    d = `<span class="delta ${bom === true ? "bom" : bom === false ? "ruim" : "neutro"}">${seta} ${p || fmtV(Math.abs(dif))}</span><span>${esc(delta.rot || "vs período anterior")}</span>`;
+  }
+  return `<div ${rise()} ><div class="kpi">
+    <div class="rot">${esc(rot)}${info ? ` <span class="info" data-tip="${esc(info)}">i</span>` : ""}</div>
+    <div class="val tabular"><span data-conta="${valor}" data-fmt="${fmtV === fmt ? "int" : "raw"}">${fmtV === fmt ? fmt(valor) : esc(fmtV(valor))}</span>${sufixo ? `<small>${esc(sufixo)}</small>` : ""}</div>
+    <div class="sub">${d}${nota ? `<span>${nota}</span>` : ""}</div></div></div>`;
+}
+
+function cardGrafico(titulo, desc, corpo, rodape, extra = "") {
+  return `<section ${rise()} ${extra}><div class="chart"><div class="chart-h"><div><h2>${esc(titulo)}</h2>${desc ? `<p>${desc}</p>` : ""}</div></div>
+    <div class="chart-b">${corpo}</div>${rodape ? `<div class="chart-f">${rodape}</div>` : ""}</div></section>`;
+}
+
+/* Barras por período: séries empilhadas (ou lado a lado). Desenhadas no tamanho real do container. */
+function barras(id, linhas, series, {altura = 270, agrupado = false, unidade = "leads", rotuloTopo = null} = {}) {
+  return `<div class="barras" id="${id}" data-altura="${altura}"></div>` +
+    `<script type="application/json" data-para="${id}">${JSON.stringify({linhas, series, agrupado, unidade, rotuloTopo}).replace(/</g, "\\u003c")}<\/script>`;
+}
+function desenharBarras(el) {
+  const cfg = JSON.parse(document.querySelector(`script[data-para="${el.id}"]`).textContent);
+  const {linhas, series, agrupado, unidade, rotuloTopo} = cfg;
+  const W = Math.max(el.clientWidth, 280), H = +el.dataset.altura;
+  const esq = 38, dir = 6, topo = 14, base = H - 24;
+  const total = r => agrupado ? Math.max(...series.map(s => r[s.k] || 0)) : series.reduce((a, s) => a + (r[s.k] || 0), 0);
+  const mx = Math.max(1, ...linhas.map(total));
+  const passos = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+  const passo = passos.find(p => mx / p <= 5) || Math.ceil(mx / 5);
+  const ymax = Math.ceil(mx / passo) * passo;
+  const y = v => base - (base - topo) * v / ymax;
+  const n = linhas.length, slot = (W - esq - dir) / n;
+  const larg = Math.min(48, Math.max(2, slot * (n > 40 ? .78 : .64)));
+  const stag = reduzMov ? 0 : Math.min(28, 520 / n);
+  let s = `<svg width="${W}" height="${H}" role="img" aria-label="Gráfico de barras: ${series.map(x => x.rot).join(", ")} por período">`;
+  for (let v = 0; v <= ymax; v += passo) s += `<line class="grade" x1="${esq}" x2="${W - dir}" y1="${y(v)}" y2="${y(v)}"/><text class="eixo" x="${esq - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+  const cadaRot = Math.ceil(n / Math.max(2, Math.floor((W - esq) / 74)));
+  linhas.forEach((r, i) => {
+    const x0 = esq + i * slot + (slot - larg) / 2;
+    const op = r.parcial ? .42 : 1;
+    let g = "";
+    if (agrupado) {
+      const w1 = (larg - 2) / series.length;
+      series.forEach((se, j) => {
+        const v = r[se.k] || 0; if (!v) return;
+        const h = base - y(v), rr = Math.min(4, w1 / 2, h), xx = x0 + j * (w1 + 2), yt = base - h;
+        g += `<path fill="${se.cor}" fill-opacity="${op}" d="M${xx},${base}V${yt + rr}Q${xx},${yt} ${xx + rr},${yt}H${xx + w1 - rr}Q${xx + w1},${yt} ${xx + w1},${yt + rr}V${base}Z"/>`;
+      });
+    } else {
+      let acc = 0;
+      const vis = series.filter(se => (r[se.k] || 0) > 0);
+      vis.forEach((se, j) => {
+        const v = r[se.k];
+        const y0 = y(acc), y1 = y(acc + v); acc += v;
+        const ultimo = j === vis.length - 1;
+        const gap = j > 0 ? 2 : 0;                 // 2px de respiro entre segmentos
+        const yb = y0 - gap, h = Math.max(yb - y1, 0); if (h <= 0) return;
+        const rr = ultimo ? Math.min(4, larg / 2, h) : 0;
+        g += rr ? `<path fill="${se.cor}" fill-opacity="${op}" d="M${x0},${yb}V${y1 + rr}Q${x0},${y1} ${x0 + rr},${y1}H${x0 + larg - rr}Q${x0 + larg},${y1} ${x0 + larg},${y1 + rr}V${yb}Z"/>`
+                : `<rect fill="${se.cor}" fill-opacity="${op}" x="${x0}" y="${y1}" width="${larg}" height="${h}"/>`;
+      });
+    }
+    s += `<g class="bar-g" style="animation-delay:${120 + i * stag}ms">${g}</g>`;
+    if (rotuloTopo && r[rotuloTopo] && larg >= 9) s += `<text class="rot-barra" x="${x0 + larg / 2}" y="${y(total(r)) - 5}" text-anchor="middle" style="animation-delay:${520 + i * stag}ms">${r[rotuloTopo]}</text>`;
+    if ((i % cadaRot === 0 && (n - 1 - i >= cadaRot * .6 || i === 0)) || i === n - 1) s += `<text class="eixo" x="${x0 + larg / 2}" y="${H - 6}" text-anchor="middle">${esc(r.rot)}</text>`;
+    const tipH = tipBox(r.titulo, series.map(se => ({cor: se.cor, rot: se.rot, val: fmt(r[se.k] || 0) + " " + unidade}))
+      .concat(!agrupado && series.length > 1 ? [{cor: "transparent", rot: "Total", val: fmt(total(r)) + " " + unidade}] : []),
+      [r.nota, r.parcial ? "Período incompleto" : ""].filter(Boolean).join(" · "));
+    s += `<rect class="hit" x="${esq + i * slot}" y="${topo - 6}" width="${slot}" height="${base - topo + 6}" data-tip="${esc(tipH)}" data-tip-html="1"/>`;
+  });
+  s += `<line class="eixo-x" x1="${esq}" x2="${W - dir}" y1="${base}" y2="${base}"/></svg>`;
+  el.innerHTML = s;
+}
+
+/* Rosca com legenda: ao passar o mouse, o centro mostra a categoria e as outras esmaecem. */
+function donut(id, fatias, centroRot) {
+  const total = fatias.reduce((a, f) => a + f.v, 0);
+  if (!total) return `<div class="vazio">Sem dados no período.</div>`;
+  const leg = fatias.map((f, i) => `<tr data-i="${i}"><td><span style="display:flex;align-items:center;gap:8px"><i class="sw" style="background:${f.cor};border-radius:50%"></i>${esc(f.rot)}</span></td><td class="n tabular">${fmt(f.v)}</td><td class="p tabular">${pct(f.v, total)}</td></tr>`).join("");
+  return `<div class="donut-wrap" id="${id}" data-fatias='${esc(JSON.stringify(fatias))}' data-total="${total}" data-rot="${esc(centroRot)}">
+    <div class="donut" role="img" aria-label="Gráfico de rosca: ${esc(fatias.map(f => f.rot + " " + pct(f.v, total)).join(", "))}"><svg viewBox="0 0 168 168"></svg>
+    <div class="centro"><div><b class="tabular">${fmt(total)}</b><small>${esc(centroRot)}</small></div></div></div>
+    <table class="leg">${leg}</table></div>`;
+}
+function desenharDonut(el) {
+  const fatias = JSON.parse(el.dataset.fatias), total = +el.dataset.total;
+  const R = 68, C = 2 * Math.PI * R, svg = $("svg", el), gap = fatias.filter(f => f.v).length > 1 ? 2 : 0;
+  let acc = 0, html = "";
+  fatias.forEach((f, i) => {
+    const L = f.v / total * C;
+    html += `<circle data-i="${i}" cx="84" cy="84" r="${R}" stroke="${f.cor}" stroke-width="32" stroke-dasharray="0 ${C}" stroke-dashoffset="${-acc}" data-l="${Math.max(L - gap, 0.01)}" data-ini="${acc}"/>`;
+    acc += L;
+  });
+  svg.innerHTML = html;
+  const circ = [...svg.querySelectorAll("circle")];
+  const DUR = 900;
+  requestAnimationFrame(() => requestAnimationFrame(() => circ.forEach(c => {
+    const L = +c.dataset.l, ini = +c.dataset.ini;
+    if (!reduzMov) c.style.transition = `stroke-dasharray ${Math.max(L / C * DUR, 80)}ms linear ${150 + ini / C * DUR}ms, stroke-opacity .2s`;
+    c.setAttribute("stroke-dasharray", `${L} ${C - L}`);
+  })));
+  const centro = $(".centro", el), padrao = centro.innerHTML, linhas = [...el.querySelectorAll("tr")];
+  const ativar = i => {
+    circ.forEach(c => c.style.strokeOpacity = i === null || +c.dataset.i === i ? 1 : .3);
+    linhas.forEach(t => t.style.opacity = i === null || +t.dataset.i === i ? 1 : .45);
+    centro.innerHTML = i === null ? padrao : `<div style="animation:fade .18s"><b class="tabular">${fmt(fatias[i].v)}</b><small class="tabular" style="color:var(--foreground);font-weight:500">${pct(fatias[i].v, total)}</small><small>${esc(fatias[i].rot)}</small></div>`;
+  };
+  [...circ, ...linhas].forEach(x => { x.onmouseenter = () => ativar(+x.dataset.i); x.onmouseleave = () => ativar(null); });
+}
+
+function ranking(itens, cor = "var(--series-1)", vazio = "Sem dados no período.") {
+  if (!itens.length) return `<div class="vazio">${esc(vazio)}</div>`;
+  const mx = Math.max(...itens.map(x => x.v), 1);
+  return `<div class="rank">` + itens.map((x, i) => `<div class="rank-l" data-tip="${esc(x.dica || `${x.rot}: ${fmt(x.v)}`)}">
+    <span class="nm">${esc(x.rot)}</span><span class="tr"><span class="br" style="display:block;width:${Math.max(x.v / mx * 100, x.v ? 2 : 0)}%;--c:${cor};animation-delay:${150 + i * 55}ms"></span></span>
+    <span class="v tabular">${fmt(x.v)}</span></div>`).join("") + `</div>`;
+}
+
+/* ---------------- dados derivados ---------------- */
+function canal(l) {
+  if (l.st === "Sim") return "Indicação";
+  const o = l.origem || "Não informado", c = (l.como || "").toLowerCase();
+  if (o !== "Não informado") {
+    if (/instagram/i.test(o)) return "Instagram";
+    if (/google/i.test(o)) return "Google";
+    if (/site/i.test(o)) return "Site";
+    if (/paciente|cliente da base/i.test(o)) return "Já é paciente";
+    return o;
+  }
+  if (/insta/.test(c)) return "Instagram";
+  if (/google|internet|pesquis/.test(c)) return "Google";
+  if (c) return "Outros";
+  return "Não informado";
+}
+const COR_CANAL = {"Indicação": COR.laranja, "Meta Ads - Mensagem": COR.azul, "Instagram": COR.aqua, "Google": COR.amarelo,
+  "Site": COR.rosa, "Meta Ads - Formulário": COR.verde, "Já é paciente": COR.violeta};
+function fatiasCanal(leads) {
+  const c = {}; leads.forEach(l => { const k = canal(l); c[k] = (c[k] || 0) + 1; });
+  const ordem = Object.keys(c).filter(k => k !== "Outros" && k !== "Não informado").sort((a, b) => c[b] - c[a]);
+  const out = ordem.map(k => ({rot: k, v: c[k], cor: COR_CANAL[k] || COR.vermelho}));
+  if (c["Outros"]) out.push({rot: "Outros", v: c["Outros"], cor: COR.neutro});
+  if (c["Não informado"]) out.push({rot: "Não informado", v: c["Não informado"], cor: "#c9ced6"});
+  return out;
+}
+const GENERICO = /^(uma?|minha|meu|a|o)?\s*(amig[ao]s?|irm[ãa]o?|prim[ao]|sobrinh[ao]|cunhad[ao]|colega( de trabalho)?|vizinh[ao]|tia|m[ãa]e|filh[ao]|nora|sogr[ao]|marido|esposa|conhecid[ao]|paciente)s?$/i;
+const limpaQuem = q => {
+  q = q.replace(/\([^)]*\)?/g, "").replace(/^(a|o|minha|meu)\s+(?=\S+\s+\S)/i, "").trim().replace(/\s+/g, " ");
+  if (GENERICO.test(q)) return "Amiga ou familiar (sem nome)";
+  return q.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()).replace(/\b(Da|De|Do|Das|Dos|E)\b/g, m => m.toLowerCase());
+};
+function quemMaisIndica(leads) {
+  const c = {};
+  leads.filter(l => l.st === "Sim" && l.quem && !l.quem.startsWith("(")).forEach(l => { const k = limpaQuem(l.quem); c[k] = (c[k] || 0) + 1; });
+  return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([rot, v]) => ({rot, v}));
+}
+function contar(leads, f) { const c = {}; leads.forEach(l => { const k = f(l); c[k] = (c[k] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([rot, v]) => ({rot, v})); }
+
+function serieLeads(ini, fim) {
+  const porDia = {};
+  D.leads.forEach(l => { if (l.d >= ini && l.d <= fim) { const p = porDia[l.d] ||= {t: 0, i: 0}; p.t++; if (l.st === "Sim") p.i++; } });
+  const linhas = [];
+  for (let d = ini; d <= fim; d = addDias(d, 1)) {
+    const p = porDia[d] || {t: 0, i: 0};
+    linhas.push({d, ind: p.i, out: p.t - p.i, parcial: d === D.hoje});
+  }
+  return agrupar(linhas, ["ind", "out"], ini, fim);
+}
+function agrupar(linhas, chaves, ini, fim) {
+  if (estado.agrupar === "dia") return linhas.map(r => ({...r, rot: ddmm(r.d), titulo: `${DS[dt(r.d).getDay()]}, ${ddmm(r.d)}${r.parcial ? " (até " + D.hora + ")" : ""}`}));
+  const sem = {};
+  linhas.forEach(r => { const k = segunda(r.d); const s = sem[k] ||= {d: k, dias: 0}; chaves.forEach(c => s[c] = (s[c] || 0) + (r[c] || 0)); s.dias++; if (r.parcial) s.parcial = true; });
+  return Object.values(sem).map(s => {
+    const fimS = addDias(s.d, 6);
+    const parcial = s.parcial || s.d < ini || fimS > fim;
+    return {...s, parcial, rot: "sem. " + ddmm(s.d), titulo: `Semana de ${ddmm(s.d < ini ? ini : s.d)} a ${ddmm(fimS > fim ? fim : fimS)}`};
+  });
+}
+
+/* ---------------- páginas ---------------- */
+function paginaVisao() {
+  const j = janela(), L = leadsEntre(j.ini, j.fim), LA = j.temAnt ? leadsEntre(j.iniAnt, j.fimAnt) : null;
+  const ind = L.filter(l => l.st === "Sim").length, indA = LA ? LA.filter(l => l.st === "Sim").length : null;
+  const ag = D.agendados.filter(d => d >= j.ini && d <= j.fim).length, agA = j.temAnt ? D.agendados.filter(d => d >= j.iniAnt && d <= j.fimAnt).length : null;
+  const semResp = L.filter(l => l.espera).length;
+  const dlt = ant => ({ant, rot: "vs período anterior"});
+  const hj = leadsEntre(D.hoje, D.hoje), on = leadsEntre(addDias(D.hoje, -1), addDias(D.hoje, -1));
+  const onMh = on.filter(l => l.ts <= Date.now() / 1000 - 86400);
+  const ii = a => a.filter(l => l.st === "Sim").length;
+
+  const faixa = `<section ${rise()}><div class="hoje-faixa">
+    <span class="muted">Hoje, até ${D.hora}</span><span><b class="tabular" data-conta="${hj.length}">${hj.length}</b> leads</span><span class="pill">${ii(hj)} indicação</span>
+    <span class="muted" style="font-size:12px">ontem até esta hora: ${onMh.length}</span>
+    <span class="sep"></span>
+    <span class="muted">Ontem, ${ddmm(addDias(D.hoje, -1))}</span><span><b class="tabular" data-conta="${on.length}">${on.length}</b> leads</span><span class="pill">${ii(on)} indicação</span>
+  </div></section>`;
+
+  const kpis = `<div class="kpis">
+    ${kpi({rot: "Leads criados", valor: L.length, delta: LA && dlt(LA.length), info: "Conversas novas que chegaram no período (cada conversa nova = um lead)."})}
+    ${kpi({rot: "Leads por indicação", valor: ind, delta: LA && dlt(indA), info: "Prioridade para os campos do MilionCRM (Origem do Cliente = Indicação, Quem indicou, Fonte). Sem campo preenchido, o painel lê a conversa: formulário de cadastro, mensagens da paciente e registros da equipe."})}
+    ${kpi({rot: "Taxa de indicação", valor: L.length ? ind / L.length * 100 : 0, fmtV: v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%", pp: true, delta: LA && dlt(LA.length ? indA / LA.length * 100 : null), info: "Leads por indicação ÷ leads criados no período."})}
+    ${kpi({rot: "Consultas agendadas", valor: ag, delta: j.temAnt && dlt(agA), info: "Cards que entraram na etapa “1ª Consulta Agendada” no período e ainda estão nela."})}
+    ${kpi({rot: "Aguardando resposta", valor: semResp, bomPara: "baixo", info: "Leads do período em que a última mensagem é da paciente e ninguém (equipe ou I.A.) respondeu depois.", nota: `${pct(semResp, L.length)} dos leads · ${fmt(L.filter(l => l.espera && Date.now() / 1000 - l.espera < 86400).length)} há menos de 24h`})}
+    ${kpi({rot: "Conversas sem atendimento", valor: D.situacao.unattended || 0, bomPara: "baixo", info: "Situação de agora no CRM, não segue o período.", nota: `${fmt(D.situacao.open)} abertas`})}
+  </div>`;
+
+  const linhas = serieLeads(j.ini, j.fim);
+  linhas.forEach(r => r.nota = (r.ind + r.out) ? `${pct(r.ind, r.ind + r.out)} por indicação` : "");
+  const legenda = `<div class="legenda"><span><i class="sw" style="background:${COR.azul}"></i>Demais leads</span><span><i class="sw" style="background:${COR.laranja}"></i>Por indicação (número no topo da barra)</span>${linhas.some(r => r.parcial) ? `<span><i class="sw" style="background:${COR.azul};opacity:.42"></i>Período incompleto</span>` : ""}</div>`;
+  const gEntrada = cardGrafico(`Entrada de leads por ${estado.agrupar}`, `${ddmm(j.ini)} a ${ddmm(j.fim)} · ${fmt(L.length)} leads, ${fmt(ind)} por indicação`,
+    legenda + barras("b-entrada", linhas, [{k: "ind", rot: "Por indicação", cor: COR.laranja}, {k: "out", rot: "Demais leads", cor: COR.azul}], {rotuloTopo: "ind", altura: 300}),
+    `<details><summary style="cursor:pointer">Tabela ${estado.agrupar === "dia" ? "dia a dia" : "por semana"}</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table class="tabela"><thead><tr><th>${estado.agrupar === "dia" ? "Dia" : "Semana"}</th><th class="n">Leads</th><th class="n">Por indicação</th><th class="n">% indicação</th></tr></thead><tbody>${[...linhas].reverse().map(r => `<tr><td>${esc(r.titulo)}</td><td class="n tabular">${fmt(r.ind + r.out)}</td><td class="n tabular"><b>${fmt(r.ind)}</b></td><td class="n tabular">${pct(r.ind, r.ind + r.out)}</td></tr>`).join("")}</tbody></table></div></details>`);
+  const gCanal = cardGrafico("Como os leads chegaram", "Indicação primeiro; depois o campo fonte do CRM ou a 1ª mensagem", donut("d-canal", fatiasCanal(L), "leads"));
+
+  const gQuem = cardGrafico("Quem mais indica", "Nome informado pela paciente", ranking(quemMaisIndica(L), COR.laranja, "Nenhuma indicação com nome no período."));
+  const gEtapa = cardGrafico("Leads em aberto por etapa", "Situação de agora · não segue o período",
+    ranking(D.funil.map(f => ({rot: f.nome, v: f.n, dica: `${f.nome}: ${fmt(f.n)} cards${f.hoje ? ` · +${f.hoje} entraram hoje` : ""}`})), COR.azul));
+  const gResp = cardGrafico("Leads por responsável", "Quem está com os leads do período", ranking(contar(L, l => l.resp).slice(0, 10), COR.azul));
+
+  return faixa + kpis + `<div class="grid g-2-1">${gEntrada}${gCanal}</div><div class="grid g-3">${gQuem}${gEtapa}${gResp}</div>`;
+}
+
+function badgeInd(l) {
+  const ev = l.evid ? ` data-tip="${esc(l.evid)}"` : "";
+  const fonteSelo = l.crm ? `<span class="muted" style="font-size:11px;margin-left:4px" data-tip="Marcado pela equipe no campo do MilionCRM">· CRM</span>` : "";
+  if (l.st === "Sim") return `<span class="badge sim"${ev}>✓ Indicação</span>${fonteSelo}<div style="margin-top:3px">${l.quem ? esc(l.quem) : '<span class="muted">nome não informado</span>'}</div>`;
+  if (l.st === "Não") return `<span class="badge nao"${ev}>Não</span><div class="muted" style="margin-top:3px;font-size:12px">${esc(l.como)}</div>`;
+  return `<span class="muted"${ev}>Sem informação</span>`;
+}
+const esperaTxt = t => { const h = (Date.now() / 1000 - t) / 3600; return h < 1 ? "há " + Math.max(1, Math.round(h * 60)) + " min" : h < 48 ? "há " + Math.round(h) + "h" : "há " + Math.round(h / 24) + " dias"; };
+const linkLead = l => `<a href="${esc(D.conversa_url + l.id)}" target="_blank" rel="noopener">${esc(l.nome)}</a><div class="muted" style="font-size:12px">${esc(l.tel)}</div>`;
+const quando = l => { const d = new Date(l.ts * 1000); return `${ddmm(l.d)} <span class="muted">${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</span>`; };
+
+function paginaIndicacoes() {
+  const j = janela(), L = leadsEntre(j.ini, j.fim), I = L.filter(l => l.st === "Sim");
+  const LA = j.temAnt ? leadsEntre(j.iniAnt, j.fimAnt) : null;
+  const comNome = I.filter(l => l.quem && !l.quem.startsWith("(")).length;
+  const kpis = `<div class="kpis">
+    ${kpi({rot: "Leads por indicação", valor: I.length, delta: LA && {ant: LA.filter(l => l.st === "Sim").length}})}
+    ${kpi({rot: "Taxa de indicação", valor: L.length ? I.length / L.length * 100 : 0, fmtV: v => v.toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%", nota: `de ${fmt(L.length)} leads`})}
+    ${kpi({rot: "Com nome de quem indicou", valor: comNome, nota: `${pct(comNome, I.length)} das indicações · ${fmt(I.filter(l => l.crm).length)} marcadas no CRM`,
+      info: "Marcadas no CRM = a equipe preencheu “Origem do Cliente = Indicação” ou “Quem indicou” na conversa. As demais foram identificadas lendo a conversa."})}
+    ${(() => { const org = L.filter(l => !/^Meta Ads/.test(l.origem) || l.st === "Sim"); const v = org.length ? I.length / org.length * 100 : 0;
+      return kpi({rot: "Indicação fora dos anúncios", valor: v, fmtV: x => x.toLocaleString("pt-BR", {maximumFractionDigits: 0}) + "%", nota: `${fmt(I.length)} de ${fmt(org.length)} leads que não vieram de anúncio`,
+        info: "Quase metade dos leads chega pelos anúncios do Meta (mensagem pronta do anúncio). Entre os demais (Instagram, site, contato direto), esta é a parte que veio por indicação."}); })()}
+    ${kpi({rot: "Sem informação", valor: L.filter(l => l.st === "Sem informação").length, bomPara: "baixo", info: "Nenhuma resposta sobre como conheceram o Dr. Luciano. Perguntar no primeiro contato aumenta a precisão.", nota: `${pct(L.filter(l => l.st === "Sem informação").length, L.length)} dos leads`})}
+    ${kpi({rot: "Indicações que agendaram", valor: I.filter(l => /agendad|realizada|confirma|retorno/i.test(l.etapa)).length, info: "Indicações do período que estão em etapas de consulta agendada, confirmada, realizada ou retorno."})}
+  </div>`;
+  const linhas = serieLeads(j.ini, j.fim).map(r => ({...r, out: 0}));
+  const gDia = cardGrafico(`Indicações por ${estado.agrupar}`, `${ddmm(j.ini)} a ${ddmm(j.fim)}`,
+    barras("b-ind", linhas, [{k: "ind", rot: "Por indicação", cor: COR.laranja}], {altura: 220, unidade: "indicações"}));
+  const gQuem = cardGrafico("Quem mais indica", "No período", ranking(quemMaisIndica(L), COR.laranja, "Nenhuma indicação com nome no período."));
+  const tabela = I.length ? `<div class="scroll"><table class="tabela"><thead><tr><th>Chegou em</th><th>Paciente</th><th>Quem indicou</th><th>Onde foi dito</th><th>Etapa do funil</th><th>Responsável</th></tr></thead><tbody>
+    ${I.map((l, i) => `<tr style="animation-delay:${Math.min(i * 18, 500)}ms"><td class="tabular" style="white-space:nowrap">${quando(l)}</td><td>${linkLead(l)}</td><td><b>${l.quem ? esc(l.quem) : '<span class="muted" style="font-weight:400">não informado</span>'}</b></td><td class="evid">${esc(l.evid)}</td><td>${esc(l.etapa)}</td><td>${esc(l.resp)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<div class="vazio">Nenhuma indicação no período.</div>`;
+  return kpis + `<div class="grid g-2-1">${gDia}${gQuem}</div>` +
+    `<section ${rise()}><div class="chart"><div class="chart-h"><div><h2>Pacientes que vieram por indicação</h2><p>${fmt(I.length)} no período · passe o mouse para ver o trecho, clique no nome para abrir a conversa</p></div></div><div class="chart-b">${tabela}</div></div></section>`;
+}
+
+function paginaLeads() {
+  const j = janela(), L = leadsEntre(j.ini, j.fim);
+  const cont = s => L.filter(l => l.st === s).length;
+  const chips = [["", `Todos (${fmt(L.length)})`], ["Sim", `Indicação (${fmt(cont("Sim"))})`], ["Não", `Não foi indicação (${fmt(cont("Não"))})`], ["Sem informação", `Sem informação (${fmt(cont("Sem informação"))})`]];
+  return `<section ${rise()}><div class="chart">
+    <div class="chart-h"><div><h2>Todos os leads do período</h2><p>${ddmm(j.ini)} a ${ddmm(j.fim)} · clique no nome para abrir a conversa no MilionCRM</p></div></div>
+    <div class="barra-ferr"><div class="seg" id="f-st">${chips.map(([v, t]) => `<button data-v="${v}" aria-pressed="${estado.filtroLeads === v}">${t}</button>`).join("")}</div>
+      <input class="busca" id="busca" type="search" placeholder="Buscar nome, telefone, quem indicou, etapa…" value="${esc(estado.busca)}"></div>
+    <div class="chart-b"><div class="scroll" style="max-height:none"><table class="tabela" id="t-leads"><thead><tr><th>Chegou em</th><th>Contato</th><th>Origem</th><th>Indicação</th><th>Etapa do funil</th><th>Responsável</th><th>Situação</th></tr></thead>
+    <tbody>${L.map((l, i) => `<tr data-st="${esc(l.st)}" style="animation-delay:${Math.min(i * 12, 450)}ms"><td class="tabular" style="white-space:nowrap">${quando(l)}</td><td>${linkLead(l)}</td><td>${esc(canal(l) === "Indicação" ? l.origem : canal(l))}${l.origem_inf ? '<div class="muted" style="font-size:11px" data-tip="O CRM não tem a origem; ela foi deduzida pela mensagem pronta com que a paciente iniciou a conversa (anúncio, link do Instagram ou site).">pela 1ª mensagem</div>' : ""}</td><td>${badgeInd(l)}</td><td>${esc(l.etapa)}</td><td>${esc(l.resp)}</td><td style="white-space:nowrap">${l.espera ? `<span style="color:var(--negative);font-weight:500" data-tip="Última mensagem é da paciente, sem resposta depois">● aguardando ${esperaTxt(l.espera)}</span>` : '<span style="color:var(--positive)">✓ respondido</span>'}</td></tr>`).join("")}</tbody></table></div></div>
+  </div></section>`;
+}
+
+function paginaAtendimento() {
+  const j = janela(), R = D.resumo, rh = R.hoje, ro = R.ontem_mh;
+  const vs = {rot: `vs ontem até ${D.hora}`};
+  const kpis = `<div class="kpis">
+    ${kpi({rot: "Mensagens recebidas hoje", valor: rh.incoming_messages_count || 0, delta: {...vs, ant: ro.incoming_messages_count}})}
+    ${kpi({rot: "Mensagens enviadas hoje", valor: rh.outgoing_messages_count || 0, delta: {...vs, ant: ro.outgoing_messages_count}})}
+    ${kpi({rot: "1ª resposta hoje (média)", valor: rh.avg_first_response_time || 0, fmtV: duracao, bomPara: "baixo", delta: rh.avg_first_response_time && ro.avg_first_response_time ? {...vs, ant: ro.avg_first_response_time} : null, info: "Tempo médio entre a primeira mensagem do lead e a primeira resposta da equipe."})}
+    ${kpi({rot: "Tempo de resposta hoje (média)", valor: rh.reply_time || 0, fmtV: duracao, bomPara: "baixo", delta: rh.reply_time && ro.reply_time ? {...vs, ant: ro.reply_time} : null})}
+    ${kpi({rot: "Conversas sem atendimento", valor: D.situacao.unattended || 0, bomPara: "baixo", nota: "situação de agora"})}
+    ${kpi({rot: "Conversas sem responsável", valor: D.situacao.unassigned || 0, bomPara: "baixo", nota: `${fmt(D.situacao.open)} abertas`})}
+  </div>`;
+  const base = D.dias.filter(x => x.d >= j.ini && x.d <= j.fim).map(x => ({d: x.d, rec: x.msg_in, env: x.msg_out, parcial: x.d === D.hoje}));
+  const linhas = agrupar(base, ["rec", "env"], j.ini, j.fim);
+  const gMsg = cardGrafico(`Mensagens por ${estado.agrupar}`, "Recebidas dos pacientes × enviadas pela equipe",
+    `<div class="legenda"><span><i class="sw" style="background:${COR.azul}"></i>Recebidas</span><span><i class="sw" style="background:${COR.laranja}"></i>Enviadas</span></div>` +
+    barras("b-msg", linhas, [{k: "rec", rot: "Recebidas", cor: COR.azul}, {k: "env", rot: "Enviadas", cor: COR.laranja}], {agrupado: true, unidade: "mensagens", altura: 280}));
+  const A = D.agentes[estado.agentes] || [];
+  const tab = A.length ? `<table class="tabela"><thead><tr><th>Atendente</th><th class="n">Conversas</th><th class="n">Resolvidas</th><th class="n">1ª resposta</th><th class="n">Tempo de resposta</th></tr></thead><tbody>${A.map((a, i) => `<tr style="animation-delay:${i * 40}ms"><td>${esc(a.nome)}</td><td class="n tabular">${fmt(a.conversas)}</td><td class="n tabular">${fmt(a.resolvidas)}</td><td class="n tabular">${duracao(a.primeira)}</td><td class="n tabular">${duracao(a.resposta)}</td></tr>`).join("")}</tbody></table>` : `<div class="vazio">Nenhuma atividade registrada.</div>`;
+  const gAg = `<section ${rise()}><div class="chart"><div class="chart-h"><div><h2>Atendimento por pessoa</h2><p>Relatório do MilionCRM</p></div>
+    <div class="seg" id="f-ag">${[["hoje", "Hoje"], ["7d", "7 dias"], ["30d", "30 dias"]].map(([v, t]) => `<button data-v="${v}" aria-pressed="${estado.agentes === v}">${t}</button>`).join("")}</div></div>
+    <div class="chart-b">${tab}</div></div></section>`;
+  return kpis + gMsg + gAg;
+}
+
+/* ---------------- render ---------------- */
+const PAGINAS = {visao: ["Visão geral", paginaVisao], indicacoes: ["Indicações", paginaIndicacoes], leads: ["Leads", paginaLeads], atendimento: ["Atendimento", paginaAtendimento]};
+function contarAte(el) {
+  const alvo = +el.dataset.conta, raw = el.dataset.fmt === "raw";
+  if (reduzMov || raw || !alvo || alvo > 100000) return;
+  const t0 = performance.now(), dur = 700;
+  const passo = t => { const p = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(Math.round(alvo * e)); if (p < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+function render(animar = true) {
+  atraso = 0;
+  const [titulo, fn] = PAGINAS[estado.pg] || PAGINAS.visao;
+  const c = $("#conteudo");
+  c.classList.toggle("anim", animar);
+  c.innerHTML = fn();
+  $("#titulo").textContent = titulo;
+  document.title = titulo + " · Dr Luciano Grisotto";
+  document.querySelectorAll("nav a").forEach(a => a.setAttribute("aria-current", a.dataset.pg === estado.pg ? "page" : "false"));
+  $("#nav-mobile").value = estado.pg;
+  const j = janela();
+  $("#periodo-txt").textContent = `${ddmm(j.ini)}/${j.ini.slice(0, 4)} – ${ddmm(j.fim)}/${j.fim.slice(0, 4)}`;
+  document.querySelectorAll("#f-periodo button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === estado.periodo));
+  document.querySelectorAll("#f-agrupar button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === estado.agrupar));
+  $("#filtro-agrupar").style.visibility = estado.pg === "leads" ? "hidden" : "visible";
+  c.querySelectorAll(".barras").forEach(desenharBarras);
+  c.querySelectorAll(".donut-wrap").forEach(desenharDonut);
+  if (animar) c.querySelectorAll("[data-conta]").forEach(contarAte);
+  ligarPagina();
+}
+function ligarPagina() {
+  const fst = $("#f-st");
+  if (fst) {
+    const aplicar = () => {
+      const q = estado.busca.toLowerCase();
+      document.querySelectorAll("#t-leads tbody tr").forEach(tr => tr.hidden = (estado.filtroLeads && tr.dataset.st !== estado.filtroLeads) || (q && !tr.textContent.toLowerCase().includes(q)));
+    };
+    fst.querySelectorAll("button").forEach(b => b.onclick = () => { estado.filtroLeads = b.dataset.v; fst.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); aplicar(); });
+    $("#busca").oninput = e => { estado.busca = e.target.value; aplicar(); };
+    aplicar();
+  }
+  const fag = $("#f-ag");
+  if (fag) fag.querySelectorAll("button").forEach(b => b.onclick = () => { estado.agentes = b.dataset.v; render(); });
+}
+function irPara(pg) { estado.pg = PAGINAS[pg] ? pg : "visao"; render(); window.scrollTo({top: 0}); }
+
+document.querySelectorAll("#f-periodo button").forEach(b => b.onclick = () => { estado.periodo = +b.dataset.v; salvar(); render(); });
+document.querySelectorAll("#f-agrupar button").forEach(b => b.onclick = () => { estado.agrupar = b.dataset.v; salvar(); render(); });
+addEventListener("hashchange", () => irPara(location.hash.slice(1)));
+$("#nav-mobile").onchange = e => { location.hash = e.target.value; };
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => document.querySelectorAll(".barras").forEach(desenharBarras), 150); });
+
+$("#atual").textContent = D.gerado_em; $("#atual-menu").textContent = D.gerado_em;
+estado.pg = PAGINAS[location.hash.slice(1)] ? location.hash.slice(1) : "visao";
+if (![7, 30, 90].includes(estado.periodo)) estado.periodo = 30;
+render();
+</script>
+</body>
+</html>

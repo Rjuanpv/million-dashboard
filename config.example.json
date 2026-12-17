@@ -1,0 +1,9 @@
+﻿{
+    "base_url":  "https://milioncrm.agmilionario.com.br",
+    "api_token":  "SEU_TOKEN_AQUI",
+    "account_id":  17,
+    "funnel_id":  15,
+    "utc_offset_hours":  -3,
+    "dias_historico":  90,
+    "dias_indicacoes":  90
+}
