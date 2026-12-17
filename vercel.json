@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 300,
+      "includeFiles": "{million_dashboard.py,indicacoes.py,painel.html,brand/**}"
+    }
+  },
+  "rewrites": [{ "source": "/", "destination": "/api/index" }],
+  "crons": [{ "path": "/api/index?acao=atualizar", "schedule": "0 9 * * *" }]
+}

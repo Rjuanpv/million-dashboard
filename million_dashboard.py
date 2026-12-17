@@ -21,15 +21,31 @@ from datetime import datetime, timedelta, timezone
 import indicacoes as IND
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
-CFG = json.load(open(os.path.join(PASTA, "config.json"), encoding="utf-8"))
+
+
+def _config():
+    """config.json (uso local) ou variáveis de ambiente (Vercel). O token nunca vai para o repositório."""
+    cfg = {"base_url": "https://milioncrm.agmilionario.com.br", "account_id": 17, "funnel_id": 15,
+           "utc_offset_hours": -3, "dias_historico": 90, "dias_indicacoes": 90}
+    arq = os.path.join(PASTA, "config.json")
+    if os.path.exists(arq):
+        cfg.update(json.load(open(arq, encoding="utf-8")))
+    for chave, env in [("base_url", "CRM_BASE_URL"), ("api_token", "CRM_API_TOKEN"),
+                       ("account_id", "CRM_ACCOUNT_ID"), ("funnel_id", "CRM_FUNNEL_ID")]:
+        if os.environ.get(env):
+            cfg[chave] = os.environ[env]
+    return cfg
+
+
+CFG = _config()
 BASE = CFG["base_url"].rstrip("/")
-ACC = CFG["account_id"]
-FUNIL = CFG["funnel_id"]
+ACC = int(CFG["account_id"])
+FUNIL = int(CFG["funnel_id"])
 OFFSET = CFG.get("utc_offset_hours", -3)
 TZ = timezone(timedelta(hours=OFFSET))
 DIAS = int(CFG.get("dias_historico", 90))
 DIAS_IND = max(int(CFG.get("dias_indicacoes", 90)), DIAS)
-HEADERS = {"api_access_token": CFG["api_token"], "Content-Type": "application/json",
+HEADERS = {"api_access_token": CFG.get("api_token", ""), "Content-Type": "application/json",
            "Accept": "application/json", "User-Agent": "million-dashboard/2.0"}
 
 
@@ -58,10 +74,16 @@ def v2(p, **kw):
 
 
 # ----------------------------------------------------------------- datas
-agora = datetime.now(TZ)
-hoje0 = agora.replace(hour=0, minute=0, second=0, microsecond=0)
-ontem0 = hoje0 - timedelta(days=1)
-inicio = hoje0 - timedelta(days=DIAS - 1)
+def definir_datas():
+    """Recalcula 'agora' e as janelas (no servidor o módulo fica carregado entre um acesso e outro)."""
+    global agora, hoje0, ontem0, inicio
+    agora = datetime.now(TZ)
+    hoje0 = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    ontem0 = hoje0 - timedelta(days=1)
+    inicio = hoje0 - timedelta(days=DIAS - 1)
+
+
+definir_datas()
 ts = lambda d: int(d.timestamp())
 dia_de = lambda epoch: datetime.fromtimestamp(epoch, TZ).date()
 
@@ -76,7 +98,9 @@ def e_grupo(sender):
 
 
 # ----------------------------------------------------------------- coleta
-def coletar():
+def coletar(cache=None, prazo=None):
+    """cache: dict das mensagens já baixadas (None = usa historico/cache_mensagens.json).
+    prazo: time.monotonic() limite para baixar mensagens (no servidor); o que faltar fica para a próxima."""
     print("Buscando dados do MilionCRM...")
     d = {"agentes": {a["id"]: a["name"] for a in v1("/agents")}}
     d["resumo_hoje"] = v2(f"/reports/summary?type=account&since={ts(hoje0)}&until={ts(agora)}")
@@ -116,19 +140,24 @@ def coletar():
         pagina += 1
     d["kanban"] = [i for i in itens if not i.get("archived")]
     print(f"  {len(d['kanban'])} cards no funil")
-    d["mensagens"] = coletar_mensagens(d["conversas"])
+    if cache is None:
+        caminho = os.path.join(PASTA, "historico", "cache_mensagens.json")
+        os.makedirs(os.path.dirname(caminho), exist_ok=True)
+        try:
+            cache = json.load(open(caminho, encoding="utf-8"))
+        except (OSError, ValueError):
+            cache = {}
+        d["mensagens"], cache, _ = coletar_mensagens(d["conversas"], cache)
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False)
+    else:
+        d["mensagens"], d["cache"], d["faltando"] = coletar_mensagens(d["conversas"], cache, prazo)
     return d
 
 
-def coletar_mensagens(convs):
+def coletar_mensagens(convs, cache, prazo=None, threads=6):
     """Conversa completa de cada lead (para achar indicação em qualquer mensagem, nota interna ou formulário).
-    Cache em historico/cache_mensagens.json: só baixa de novo a conversa que teve atividade nova."""
-    caminho = os.path.join(PASTA, "historico", "cache_mensagens.json")
-    os.makedirs(os.path.dirname(caminho), exist_ok=True)
-    try:
-        cache = json.load(open(caminho, encoding="utf-8"))
-    except (OSError, ValueError):
-        cache = {}
+    Só baixa de novo a conversa que teve atividade nova. Devolve (mensagens, cache, conversas que faltaram)."""
     enxuta = lambda x: {"id": x["id"], "message_type": x.get("message_type"), "private": x.get("private"),
                         "content": x.get("content") or "", "created_at": x.get("created_at"),
                         "sender": {"type": (x.get("sender") or {}).get("type"), "name": (x.get("sender") or {}).get("name")}}
@@ -147,16 +176,20 @@ def coletar_mensagens(convs):
         return str(c["id"]), {"la": c.get("last_activity_at") or 0, "msgs": out}
 
     pendentes = [c for c in convs if cache.get(str(c["id"]), {}).get("la") != (c.get("last_activity_at") or 0)]
-    with ThreadPoolExecutor(6) as ex:
-        for k, v in ex.map(baixar, pendentes):
-            cache[k] = v
+    baixadas = 0
+    with ThreadPoolExecutor(threads) as ex:
+        for i in range(0, len(pendentes), threads * 10):
+            if prazo and time.monotonic() > prazo:
+                break
+            for k, v in ex.map(baixar, pendentes[i:i + threads * 10]):
+                cache[k] = v
+                baixadas += 1
     vivos = {str(c["id"]) for c in convs}
     cache = {k: v for k, v in cache.items() if k in vivos}
-    with open(caminho, "w", encoding="utf-8") as f:
-        json.dump(cache, f, ensure_ascii=False)
-    print(f"  mensagens: {len(pendentes)} conversas baixadas, {len(convs) - len(pendentes)} do cache "
+    faltando = len(pendentes) - baixadas
+    print(f"  mensagens: {baixadas} conversas baixadas, {len(convs) - len(pendentes)} do cache, {faltando} para depois "
           f"({sum(len(v['msgs']) for v in cache.values())} mensagens)")
-    return {int(k): v["msgs"] for k, v in cache.items()}
+    return {int(k): v["msgs"] for k, v in cache.items()}, cache, faltando
 
 
 # ----------------------------------------------------------------- montagem dos dados do painel
@@ -251,12 +284,16 @@ def salvar_retrato(dados):
         json.dump(retrato, f, ensure_ascii=False, indent=1)
 
 
-def gerar_html(dados):
+def gerar_html(dados, extra_topo=""):
+    """extra_topo: HTML acrescentado ao lado de "Atualizado em" (na versão web: botão Atualizar / Sair)."""
     modelo = open(os.path.join(PASTA, "painel.html"), encoding="utf-8").read()
     logo = os.path.join(PASTA, "brand", "msarplo-mark-cream.png")
     logo_uri = "data:image/png;base64," + base64.b64encode(open(logo, "rb").read()).decode() if os.path.exists(logo) else ""
     js = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
-    return modelo.replace("/*__DADOS__*/null", js).replace("__LOGO__", logo_uri)
+    html = modelo.replace("/*__DADOS__*/null", js).replace("__LOGO__", logo_uri)
+    if extra_topo:
+        html = html.replace('Atualizado em <span id="atual"></span>', 'Atualizado em <span id="atual"></span>' + extra_topo, 1)
+    return html
 
 
 def main():

@@ -4,3 +4,5 @@ historico/
 dashboard.html
 __pycache__/
 *.pyc
+.vercel/
+.env*
